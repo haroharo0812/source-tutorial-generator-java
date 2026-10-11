@@ -1,0 +1,18 @@
+# Maven が作るもの（mvn clean で消える）
+target/
+*.class
+
+# pom.xml の maven-dependency-plugin が Maven Central から取ってきて置く DLL（手で作らない）
+native/*.dll
+
+# IDE・VS Code が作るもの
+.vscode/
+.idea/
+*.iml
+.classpath
+.project
+.settings/
+
+# 実行時にできるもの
+error.log
+appsettings.properties

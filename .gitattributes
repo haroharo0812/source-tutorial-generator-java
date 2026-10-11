@@ -1,0 +1,6 @@
+# 改行は LF のまま保存する（公式のページの控えや手順書のサンプルを書き換えないため）
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.ico binary
+*.dll binary
