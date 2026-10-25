@@ -1,0 +1,3497 @@
+{
+ "system": "ソースコード解説手順書ジェネレーター (Java版)",
+ "doc": "システム仕様書",
+ "subtitle": "Java (Maven) のソースを読み込んで、VS Code + Maven + JDK でゼロから作り直す手順書を自動生成する Swing アプリ",
+ "out": "../システム仕様書.pdf",
+ "cover": [
+  [
+   "版数",
+   "第 1.0 版"
+  ],
+  [
+   "発行日",
+   "2026-10-25"
+  ],
+  [
+   "対象",
+   "ソースコード解説手順書ジェネレーター (Java版) local.sourcetutor:source-tutorial-generator-java 1.0.0"
+  ],
+  [
+   "動作環境",
+   "Windows 10 / 11 (x64)、Java 25、SQL Server 2022 Express (.\\SQLEXPRESS / SourceTutorJavaDb)"
+  ]
+ ],
+ "history": [
+  [
+   "第 1.0 版",
+   "2026-10-25",
+   "初版"
+  ]
+ ],
+ "chapters": [
+  {
+   "title": "システム概要",
+   "sections": [
+    {
+     "title": "目的",
+     "blocks": [
+      {
+       "p": "指定フォルダーの Java (Maven) のソースを読み込んで SQL Server に登録し、そのプログラムを初心者が VS Code + Maven + JDK でゼロから作り直すための手順書を自動生成する。手順書には JDK・Maven・VS Code・SQL Server の準備、Maven プロジェクトの作成、パッケージ、データベース、ファイルごとの作成手順とコード全文と解説、自動生成物、ビルド・実行・テスト、jpackage による EXE 化、用語集が入る。公式 (JLS・OpenJDK・Java SE API・Maven Central) から取り込んだ定義で、書き方を正式化した JDK と JEP、import している型の Javadoc とモジュール、依存の最新版を添える。"
+      }
+     ]
+    },
+    {
+     "title": "対象業務と利用者",
+     "blocks": [
+      {
+       "items": [
+        [
+         "対象業務",
+         "Java (Maven) のソースの学習教材化・引き継ぎ資料・作り直し手順の作成"
+        ],
+        [
+         "利用者",
+         "ローカル PC の Windows 利用者 1 名 (利用者管理・権限は無い)"
+        ],
+        [
+         "手順書の読者",
+         "初心者から経験者 (解説の細かさを 3 段階で選ぶ)"
+        ]
+       ],
+       "head": "項目"
+      }
+     ]
+    },
+    {
+     "title": "範囲",
+     "blocks": [
+      {
+       "h3": "対象"
+      },
+      {
+       "ul": [
+        "Maven のプロジェクト (マルチモジュール可)、.java、db/*.sql (SQL Server)、src/main/resources、jpackage を呼ぶビルドスクリプト、補助スクリプト・ドキュメント",
+        "公式 7 か所からの定義取得 (差分確認つき)"
+       ]
+      },
+      {
+       "h3": "対象外"
+      },
+      {
+       "ul": [
+        "C# / JavaScript (C# 版を使う)",
+        "Gradle の build ファイルの解釈 (.java だけを「ソースのみ」として読む)",
+        "型の解決 (名前の一致で推測)、メソッド内のローカルクラス・匿名クラスの構造化",
+        "JDK 9 以前の書き方への JEP の付与",
+        "画面レイアウトの再現手順",
+        "業務的な背景の説明",
+        "複数利用者・認証"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "前提",
+     "blocks": [
+      {
+       "ul": [
+        "SQL Server 2022 Express の .\\SQLEXPRESS が TCP/IP 有効・SQL Server Browser 開始の状態で動いており、Windows 統合認証で接続できる。",
+        "build\\setup-database.ps1 で SourceTutorJavaDb が作られている。",
+        "統合認証の DLL (mssql-jdbc_auth) が native フォルダー (EXE 版はアプリのフォルダー) にある。",
+        "⑦ を使うときは docs.oracle.com・openjdk.org・repo.maven.apache.org へ HTTPS で接続できる。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "システム構成",
+   "sections": [
+    {
+     "title": "構成図",
+     "blocks": [
+      {
+       "diagram": "<svg xmlns='http://www.w3.org/2000/svg' width='680' height='320' viewBox='0 0 680 320' font-family='Yu Gothic UI, Meiryo' font-size='12'>\n<defs><marker id='c' markerWidth='8' markerHeight='8' refX='7' refY='4' orient='auto'><path d='M0,0 L8,4 L0,8 z' fill='#52606d'/></marker></defs>\n<rect x='10' y='10' width='440' height='300' rx='8' fill='#f4f6f8' stroke='#9aa5b1'/><text x='20' y='30' fill='#52606d'>利用者の Windows PC (SourceTutorJava.exe / Java 25 ランタイム同梱)</text>\n<rect x='30' y='45' width='190' height='110' rx='6' fill='#e6edf7' stroke='#1b7a5a'/><text x='125' y='65' text-anchor='middle' font-weight='bold'>sourcetutor.app</text>\n<text x='125' y='85' text-anchor='middle' font-size='11'>Swing (MainFrame + 7 タブ)</text><text x='125' y='103' text-anchor='middle' font-size='11'>views / forms / controls</text><text x='125' y='121' text-anchor='middle' font-size='11'>AppState / UiTheme</text>\n<rect x='240' y='45' width='190' height='160' rx='6' fill='#e6edf7' stroke='#1b7a5a'/><text x='335' y='65' text-anchor='middle' font-weight='bold'>sourcetutor.core</text>\n<text x='335' y='85' text-anchor='middle' font-size='11'>services (画面の入口)</text><text x='335' y='103' text-anchor='middle' font-size='11'>analysis / generation / export</text>\n<text x='335' y='121' text-anchor='middle' font-size='11'>definitions (公式の解析)</text><text x='335' y='139' text-anchor='middle' font-size='11'>repositories / data (JDBC)</text><text x='335' y='157' text-anchor='middle' font-size='11'>models</text>\n<rect x='240' y='230' width='190' height='65' rx='6' fill='#fff8e1' stroke='#b08800'/><text x='335' y='252' text-anchor='middle' font-weight='bold'>SQL Server 2022 Express</text><text x='335' y='270' text-anchor='middle' font-size='11'>TCP / SourceTutorJavaDb (16 表)</text>\n<rect x='30' y='175' width='190' height='50' rx='6' fill='#ffffff' stroke='#9aa5b1'/><text x='125' y='197' text-anchor='middle'>読み込むソース (読むだけ)</text><text x='125' y='214' text-anchor='middle' font-size='11'>pom.xml / .java / .sql …</text>\n<rect x='30' y='245' width='190' height='50' rx='6' fill='#ffffff' stroke='#9aa5b1'/><text x='125' y='267' text-anchor='middle'>書き出し先</text><text x='125' y='284' text-anchor='middle' font-size='11'>.md / .html / .txt</text>\n<rect x='480' y='45' width='190' height='150' rx='6' fill='#ffffff' stroke='#9aa5b1'/><text x='575' y='67' text-anchor='middle' font-weight='bold'>公式 (HTTPS GET)</text>\n<text x='575' y='89' text-anchor='middle' font-size='11'>docs.oracle.com (JLS・API)</text><text x='575' y='107' text-anchor='middle' font-size='11'>openjdk.org (リリース・JEP)</text>\n<text x='575' y='125' text-anchor='middle' font-size='11'>repo.maven.apache.org</text><text x='575' y='143' text-anchor='middle' font-size='11'>(⑦ の操作時のみ)</text>\n<g stroke='#52606d' fill='none' stroke-width='1.3' marker-end='url(#c)'><path d='M220,100 L240,100'/><path d='M335,205 L335,230'/><path d='M240,190 L220,200'/><path d='M240,195 L220,265'/><path d='M430,120 L480,120'/></g>\n</svg>",
+       "cap": "システム構成",
+       "desc": "画面 (app) は AppServices が組み立てた core のサービスだけを呼び、SQL は repositories に閉じる。DB へは mssql-jdbc で TCP 接続 (統合認証)。ソースは読むだけで、書き込むのは DB と書き出し先だけ。公式へは ⑦ の操作時だけ接続する。"
+      }
+     ]
+    },
+    {
+     "title": "技術スタックと版",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容",
+         "版"
+        ],
+        "widths": [
+         "32mm",
+         "",
+         "42mm"
+        ],
+        "rows": [
+         [
+          "言語・実行環境",
+          "Java (maven.compiler.release 25)。EXE は jpackage の app-image (ランタイム同梱)",
+          "JDK 25"
+         ],
+         [
+          "画面",
+          "Swing (Yu Gothic UI 系フォント、等幅は BIZ UDGothic → MS Gothic → Monospaced)",
+          "JDK 標準"
+         ],
+         [
+          "ビルド",
+          "Maven (maven-compiler / dependency / surefire / jar プラグイン)",
+          "3.14.0 / 3.8.1 / 3.5.3 / 3.4.2"
+         ],
+         [
+          "DB アクセス",
+          "mssql-jdbc (JDBC)、統合認証 DLL mssql-jdbc_auth (x64)",
+          "13.6.0.jre11 / 13.6.0.x64"
+         ],
+         [
+          "テスト",
+          "JUnit Jupiter",
+          "5.13.4"
+         ],
+         [
+          "XML / HTTP / HTML",
+          "pom.xml の読み込み・公式の取得・HTML/Markdown の生成は JDK 標準 (java.xml・java.net.http)",
+          "-"
+         ],
+         [
+          "DB",
+          "SQL Server 2022 Express",
+          "-"
+         ],
+         [
+          "配布",
+          "jpackage (--type app-image)、PowerShell (build.ps1)",
+          "JDK 25 付属"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "フォルダー構成",
+     "blocks": [
+      {
+       "code": "source-tutorial-generator-java/\n├─ pom.xml / build.ps1\n├─ build/        setup-database.ps1 / run-app.ps1 / make-samples.ps1 / screenshots/\n├─ db/           01_schema.sql (16 表) / 02_seed_master.sql\n├─ docs/         設計書.md / 利用手順書.md / 機能説明書.pdf / システム仕様書.pdf\n├─ native/       mssql-jdbc_auth-13.6.0.x64.dll (maven-dependency-plugin が置く)\n├─ samples/      生成した手順書の実物 (素材・このアプリ自身)\n└─ src/\n   ├─ main/java/sourcetutor/core/   models / analysis / definitions / generation / export / data / repositories / services\n   ├─ main/java/sourcetutor/app/    Program / MainFrame / AppState / UiTheme / ListTableModel / views / forms / controls\n   ├─ main/resources/app.ico\n   └─ test/java/… (JUnit 5)、test/resources/official (公式のページの控え 28 枚)"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "機能仕様",
+   "sections": [
+    {
+     "title": "機能一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "機能 ID",
+         "機能",
+         "画面・操作",
+         "主な処理"
+        ],
+        "widths": [
+         "16mm",
+         "35mm",
+         "50mm",
+         ""
+        ],
+        "rows": [
+         [
+          "F-01",
+          "ソースの読み込み・解析",
+          "①［読み込んで解析］",
+          "RegistrationService.scanAndAnalyze (SourceScanner → ProjectAnalyzer)"
+         ],
+         [
+          "F-02",
+          "ソースの登録",
+          "①［データベースへ登録］",
+          "RegistrationService.register → ProjectRepository.save"
+         ],
+         [
+          "F-03",
+          "登録の削除",
+          "①［選んだプロジェクトを削除］",
+          "ProjectRepository"
+         ],
+         [
+          "F-04",
+          "一括登録",
+          "一括登録［候補を探す］［選んだ候補を登録する］",
+          "BulkRegistrationService.findCandidates / registerAll"
+         ],
+         [
+          "F-05",
+          "ソース閲覧",
+          "②",
+          "ProjectRepository (ファイル・本文・構造)"
+         ],
+         [
+          "F-06",
+          "解析し直し・解析結果",
+          "③",
+          "RegistrationService.rebuildFromDatabase"
+         ],
+         [
+          "F-07",
+          "手順書の生成・保存",
+          "④［手順書を生成する］",
+          "TutorialService.generate (DefinitionCatalog・TutorialBuilder) → TutorialRepository"
+         ],
+         [
+          "F-08",
+          "手順書の閲覧・検索",
+          "⑤",
+          "TutorialRepository.load"
+         ],
+         [
+          "F-09",
+          "書き出し",
+          "⑥［書き出す］",
+          "ExportFormat.write (Markdown / Html / TextExporter)"
+         ],
+         [
+          "F-10",
+          "手順書の削除",
+          "⑥［選んだ手順書を削除］",
+          "TutorialRepository.delete"
+         ],
+         [
+          "F-11",
+          "定義の取得と差分",
+          "⑦ STEP 1",
+          "LanguageDefinitionService.fetch"
+         ],
+         [
+          "F-12",
+          "定義の反映",
+          "⑦ STEP 2",
+          "LanguageDefinitionService.apply"
+         ],
+         [
+          "F-13",
+          "全消去",
+          "全消去ダイアログ",
+          "MaintenanceService.counts / resetAll"
+         ],
+         [
+          "F-14",
+          "起動・接続確認",
+          "起動時",
+          "AppConfig.load / Database.testConnection"
+         ],
+         [
+          "F-15",
+          "自己撮影",
+          "--shots <フォルダー>",
+          "ScreenshotRunner"
+         ],
+         [
+          "F-16",
+          "サンプル作成",
+          "build\\make-samples.ps1",
+          "SampleMaker"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "機能ごとの処理概要",
+     "break": true,
+     "blocks": [
+      {
+       "h3": "F-01 ソースの読み込み・解析"
+      },
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "widths": [
+         "20mm",
+         ""
+        ],
+        "rows": [
+         [
+          "入力",
+          "フォルダー、プロジェクト名、中を見ないフォルダー、本文の上限 (KB)、マスタの拡張子・binary_roots"
+         ],
+         [
+          "処理",
+          "SourceScanner: 除外フォルダーを飛ばして走査、文字コード判定 (BOM → UTF-8 → windows-31j)、SHA-256。ProjectAnalyzer: JavaCodeMasker → JavaParser (package・import・型・メンバー・Javadoc)、JavaFeatureDetector (書き方・キーワード・演算子)、PomParser (DOM、壊れていれば正規表現)、SqlScriptParser、BuildScriptParser (jpackage・mvn の引数)、FileClassifier (言語・役割・自動生成・層)、DependencyAnalyzer (型の索引 → 依存 → 教える順番)。SwingWorker で裏実行、AtomicBoolean で中止"
+         ],
+         [
+          "出力",
+          "AnalysisResult (ファイル・パッケージ・依存・pom・SQL・ビルドスクリプト・書き方の使用数・ログ・解析時間)。DB は変えない"
+         ],
+         [
+          "例外",
+          "フォルダー未指定はメッセージ。失敗はエラーダイアログ (SQL の例外は説明付き)"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "F-02 ソースの登録"
+      },
+      {
+       "p": "同じルートパスが登録済みなら確認する。1 トランザクション (バッチ登録) で t_project・t_source_file・t_code_element・t_file_dependency・t_project_package・t_scan_log へ書く。構造の親子はファイル内の通し番号でつなぐ (IDENTITY を使わない)。"
+      },
+      {
+       "h3": "F-04 一括登録"
+      },
+      {
+       "p": "直下に pom.xml があるフォルダーを 1 プロジェクトとし、その下は探さない。無いフォルダーは深さ (1〜5) の分だけ子を先に探し、子が候補なら親は候補にしない。登録済みのフォルダーは最初からチェックを外す。登録は 1 件ずつ独立し、失敗しても次へ進む (成功 / 見送り / 失敗と理由)。"
+      },
+      {
+       "h3": "F-07 手順書の生成"
+      },
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "widths": [
+         "20mm",
+         ""
+        ],
+        "rows": [
+         [
+          "入力",
+          "プロジェクト、TutorialOptions (タイトル・解説の細かさ・環境・DB・テスト・自動生成・EXE 化・用語集・行ごとの読み方・補助スクリプト・ドキュメント・長いファイルの行数)"
+         ],
+         [
+          "処理",
+          "rebuildFromDatabase (番号は DB のまま) → DefinitionCatalog (⑦ の定義) を読み込み → TutorialBuilder (ItemTemplateResolver・CodeExplainer・VsCodeGuide) → TutorialRepository.save。公式を取り込んでいないときは推測で埋めず「⑦ で取り込むと載る」と書く (release との比較だけは控えの版 JavaFeature.builtinSince を使う)"
+         ],
+         [
+          "出力",
+          "TutorialDocument (章・手順・用語・生成時間)。章の一覧"
+         ],
+         [
+          "例外",
+          "失敗はエラーダイアログ"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "F-09 書き出し"
+      },
+      {
+       "p": "形式ごとに ExportFormat.write(doc, folder, baseName) を呼ぶ。ファイル名は 入力したファイル名 (空ならタイトル) の \\ / : * ? \" < > | と制御文字を _ に置き換え、拡張子 (.md / .html / .txt) を付ける。先頭に BOM を付けた UTF-8 で書く。"
+      },
+      {
+       "h3": "F-11 / F-12 定義の取得と反映"
+      },
+      {
+       "table": {
+        "head": [
+         "区分",
+         "内容"
+        ],
+        "widths": [
+         "20mm",
+         ""
+        ],
+        "rows": [
+         [
+          "入力",
+          "m_definition_source (取得順)、definition.timeout_seconds / user_agent / jep_from / default_jls / maven_base、登録済みプロジェクトの依存・プラグイン"
+         ],
+         [
+          "処理",
+          "版一覧で最新の JLS、リリース一覧で GA した JDK を見つけ、その値で後の URL を作る (取れなければ DB の前回値、無ければ default_jls)。API 文書は最新の GA を取り、無ければ 1 つ前の版を試す。解析 0 件は失敗、JEP 一覧は 1 版でも取れなければ取得元ごと失敗、Maven は座標ごとに取れなければ前回値を引き継ぐ (1 件も取れなければ失敗)。本文の SHA-256 で変更なしを判定。差分 (追加・変更・削除) と解析器が知らない語を作る"
+         ],
+         [
+          "出力",
+          "DefinitionUpdatePlan (結果・差分・ログ・最新の JDK / JLS)。反映は成功した取得元の source_key の行だけを入れ替え、取得状態と更新履歴を残す"
+         ],
+         [
+          "例外",
+          "失敗した取得元の定義は触らない"
+         ]
+        ]
+       }
+      },
+      {
+       "h3": "F-13 全消去"
+      },
+      {
+       "p": "t_project 以下の登録データと手順書の表を消す。定義も消す指定なら m_language_keyword・m_language_feature・t_definition_update_log も消す。採番は DBCC CHECKIDENT (RESEED, 0) で戻すが、sys.identity_columns.last_value が NULL でない表だけ戻す (一度も行を入れていない表で行うと次が 0 番になるため)。マスタは残す。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "画面仕様",
+   "sections": [
+    {
+     "title": "画面一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面 ID",
+         "画面",
+         "クラス",
+         "役割"
+        ],
+        "widths": [
+         "16mm",
+         "36mm",
+         "55mm",
+         ""
+        ],
+        "rows": [
+         [
+          "S-00",
+          "メイン画面",
+          "app/MainFrame.java",
+          "定義の帯・7 タブ (JTabbedPane)・ステータスバー・メニュー"
+         ],
+         [
+          "S-01",
+          "① ソース登録",
+          "views/RegisterView.java",
+          "読み込みの指定・結果 (ファイル / 概要 / ログ)・登録済み一覧"
+         ],
+         [
+          "S-02",
+          "② ソース閲覧",
+          "views/SourceBrowserView.java",
+          "一覧・本文 (CodeViewer)・構造の木"
+         ],
+         [
+          "S-03",
+          "③ 解析結果",
+          "views/AnalysisView.java",
+          "下位タブ 6 枚"
+         ],
+         [
+          "S-04",
+          "④ 手順書を作る",
+          "views/GenerateView.java",
+          "生成の指定・章の一覧・手順書の一覧"
+         ],
+         [
+          "S-05",
+          "⑤ 手順書を読む",
+          "views/ReaderView.java",
+          "章と手順の木・HTML 表示 (JEditorPane)・検索"
+         ],
+         [
+          "S-06",
+          "⑥ 書き出し",
+          "views/ExportView.java",
+          "手順書の選択・形式・書き出し先・削除"
+         ],
+         [
+          "S-07",
+          "⑦ 定義の更新",
+          "views/DefinitionView.java",
+          "STEP 1 / STEP 2・下位タブ 7 枚"
+         ],
+         [
+          "S-08",
+          "一括登録",
+          "forms/BulkRegisterDialog.java",
+          "候補探索・登録 (モーダル)"
+         ],
+         [
+          "S-09",
+          "全消去",
+          "forms/ResetDatabaseDialog.java",
+          "表ごとの件数と確認 (モーダル)"
+         ],
+         [
+          "共通",
+          "タブの土台",
+          "views/ViewBase.java / ProjectPicker.java",
+          "次にやることの帯・処理中の判定・エラー表示 / プロジェクト選択"
+         ],
+         [
+          "共通",
+          "部品",
+          "controls/CodeViewer.java / ProgressPanel.java、ListTableModel.java、UiTheme.java、AppIcon.java",
+          "行番号付き表示 / 進み具合と中止 / 表のモデル / 色・フォント / アイコン"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "画面遷移",
+     "blocks": [
+      {
+       "p": "画面どうしは直接つながず、AppState (選んだプロジェクト・手順書、タブ移動の依頼、データ変更・定義変更の通知) を経由する。MainFrame.showTab は同じタブが選ばれていても onNavigatedTo で読み直す。遷移の組み合わせは機能説明書 2.2 のとおり。"
+      }
+     ]
+    },
+    {
+     "title": "入力項目の検証規則",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "画面",
+         "項目",
+         "規則"
+        ],
+        "widths": [
+         "22mm",
+         "50mm",
+         ""
+        ],
+        "rows": [
+         [
+          "①",
+          "読み込むフォルダー",
+          "必須"
+         ],
+         [
+          "①",
+          "本文を保存する上限",
+          "16〜1,048,576、64 刻み"
+         ],
+         [
+          "①",
+          "データベースへ登録",
+          "読み込み結果があるときだけ有効。同じフォルダーは確認"
+         ],
+         [
+          "④",
+          "手順書を生成する",
+          "プロジェクトがあるときだけ有効"
+         ],
+         [
+          "④",
+          "長いファイルの行数",
+          "50〜100,000、50 刻み"
+         ],
+         [
+          "⑥",
+          "書き出す",
+          "手順書を選び、形式が 1 つ以上のときだけ有効"
+         ],
+         [
+          "⑦",
+          "差分を反映する",
+          "STEP 1 で 1 か所以上成功し差分があるときだけ有効"
+         ],
+         [
+          "一括登録",
+          "探す深さ",
+          "1〜5"
+         ],
+         [
+          "一括登録",
+          "選んだ候補を登録する",
+          "チェックが 1 件以上で有効"
+         ],
+         [
+          "全消去",
+          "実行",
+          "「元に戻せないことを理解しました」で有効"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "データ仕様",
+   "sections": [
+    {
+     "title": "テーブル一覧",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "No",
+         "テーブル",
+         "区分",
+         "内容"
+        ],
+        "widths": [
+         "10mm",
+         "45mm",
+         "20mm",
+         ""
+        ],
+        "rows": [
+         [
+          "1",
+          "m_setting",
+          "マスタ",
+          "走査・生成・取得の条件 (初期 12 件)。"
+         ],
+         [
+          "2",
+          "m_item_template",
+          "マスタ",
+          "役割・拡張子・ファイル名 → VS Code での作り方 (初期 21 行)。"
+         ],
+         [
+          "3",
+          "m_glossary",
+          "マスタ",
+          "用語集 (初期 51 語)。detect_token がソースにあるときだけ手順書に載せる。"
+         ],
+         [
+          "4",
+          "t_project",
+          "トランザクション",
+          "登録したソース 1 件。"
+         ],
+         [
+          "5",
+          "t_source_file",
+          "トランザクション",
+          "ファイル (本文・役割・層・教える順番)。"
+         ],
+         [
+          "6",
+          "t_code_element",
+          "トランザクション",
+          "構造 (型・メンバー・enum 定数・SQL のテーブル / 列など)。親子はファイル内の通し番号 (element_seq / parent_seq) でつなぐ。"
+         ],
+         [
+          "7",
+          "t_file_dependency",
+          "トランザクション",
+          "ファイル間の依存。"
+         ],
+         [
+          "8",
+          "t_project_package",
+          "トランザクション",
+          "pom.xml の依存・プラグイン (解決した版と書かれたままの版)。"
+         ],
+         [
+          "9",
+          "t_scan_log",
+          "トランザクション",
+          "読み込みのログ。"
+         ],
+         [
+          "10",
+          "t_tutorial",
+          "トランザクション",
+          "手順書 1 冊。"
+         ],
+         [
+          "11",
+          "t_tutorial_step",
+          "トランザクション",
+          "手順 1 件。操作・確認・つまずきは改行区切り (項目内の改行は別の文字に置き換えて保存)。"
+         ],
+         [
+          "12",
+          "t_tutorial_term",
+          "トランザクション",
+          "その手順書の用語。"
+         ],
+         [
+          "13",
+          "m_definition_source",
+          "マスタ",
+          "公式の取得元 (初期 7 か所)。URL の {JLS} {JDK} {API} {GROUP} {ARTIFACT} は取得時に置き換える。"
+         ],
+         [
+          "14",
+          "m_language_keyword",
+          "マスタ",
+          "キーワード・演算子・API (技術 + 分類 + 語で一意。UNIQUE キーの 1,700 バイト上限のため keyword は nvarchar(380))。"
+         ],
+         [
+          "15",
+          "m_language_feature",
+          "マスタ",
+          "JEP・JDK のリリース・仕様書の版・Maven の最新版 (技術 + 版 + 名前で一意)。"
+         ],
+         [
+          "16",
+          "t_definition_update_log",
+          "トランザクション",
+          "反映の履歴。"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "データベース SourceTutorJavaDb に 16 表。db/01_schema.sql は無い表だけ作り (AUTO_CLOSE OFF)、db/02_seed_master.sql は MERGE で無いものだけ入れる (手で直した値は上書きしない)。テスト・アプリからは SqlScriptRunner が GO で区切って流す。"
+      }
+     ]
+    },
+    {
+     "title": "m_setting",
+     "blocks": [
+      {
+       "p": "走査・生成・取得の条件 (初期 12 件)。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "setting_key",
+          "nvarchar(100)",
+          "不可",
+          "PK",
+          "設定キー"
+         ],
+         [
+          "setting_value",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "設定値 (リストは ; 区切り)"
+         ],
+         [
+          "description",
+          "nvarchar(400)",
+          "可",
+          "",
+          "説明"
+         ],
+         [
+          "updated_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "更新日時 (既定 SYSDATETIME())"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "m_item_template",
+     "blocks": [
+      {
+       "p": "役割・拡張子・ファイル名 → VS Code での作り方 (初期 21 行)。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "item_template_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "match_kind",
+          "nvarchar(20)",
+          "不可",
+          "",
+          "照合の種類 (filename / role / extension)"
+         ],
+         [
+          "match_value",
+          "nvarchar(120)",
+          "不可",
+          "",
+          "照合する値 (module-info.java / CLASS / .sql など)"
+         ],
+         [
+          "language",
+          "nvarchar(30)",
+          "不可",
+          "",
+          "言語"
+         ],
+         [
+          "template_name",
+          "nvarchar(120)",
+          "不可",
+          "",
+          "VS Code の［New Java File］で選ぶ種類 (Class / Interface / Record / New File / Copy 等)"
+         ],
+         [
+          "dialog_path",
+          "nvarchar(400)",
+          "不可",
+          "",
+          "操作の道筋 ({folder} は置き場所に置き換える)"
+         ],
+         [
+          "priority",
+          "int",
+          "不可",
+          "",
+          "優先度 (小さいほど優先) (既定 100)"
+         ],
+         [
+          "remarks",
+          "nvarchar(800)",
+          "可",
+          "",
+          "手順書に添える注意"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "m_glossary",
+     "blocks": [
+      {
+       "p": "用語集 (初期 51 語)。detect_token がソースにあるときだけ手順書に載せる。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "glossary_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "term",
+          "nvarchar(200)",
+          "不可",
+          "UQ",
+          "用語"
+         ],
+         [
+          "reading",
+          "nvarchar(200)",
+          "可",
+          "",
+          "読み"
+         ],
+         [
+          "category",
+          "nvarchar(60)",
+          "不可",
+          "",
+          "分類"
+         ],
+         [
+          "description",
+          "nvarchar(2000)",
+          "不可",
+          "",
+          "説明"
+         ],
+         [
+          "detect_token",
+          "nvarchar(200)",
+          "可",
+          "",
+          "ソース中で探す文字列"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_project",
+     "blocks": [
+      {
+       "p": "登録したソース 1 件。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "project_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "プロジェクト番号"
+         ],
+         [
+          "project_name",
+          "nvarchar(400)",
+          "不可",
+          "",
+          "登録名"
+         ],
+         [
+          "root_path",
+          "nvarchar(1000)",
+          "不可",
+          "",
+          "読み込んだフォルダー"
+         ],
+         [
+          "note",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "備考"
+         ],
+         [
+          "detected_kind",
+          "nvarchar(600)",
+          "可",
+          "",
+          "推定した種類 (Java 25 / Swing / Maven / SQL Server (JDBC) / JUnit / jpackage など)"
+         ],
+         [
+          "file_count",
+          "int",
+          "不可",
+          "",
+          "ファイル数 (既定 0)"
+         ],
+         [
+          "total_lines",
+          "int",
+          "不可",
+          "",
+          "総行数 (既定 0)"
+         ],
+         [
+          "total_bytes",
+          "bigint",
+          "不可",
+          "",
+          "総バイト数 (既定 0)"
+         ],
+         [
+          "scanned_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "読み込み日時 (既定 SYSDATETIME())"
+         ],
+         [
+          "created_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "登録日時 (既定 SYSDATETIME())"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_source_file",
+     "blocks": [
+      {
+       "p": "ファイル (本文・役割・層・教える順番)。 複合一意制約: (project_id, relative_path)。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "source_file_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "ファイル ID"
+         ],
+         [
+          "project_id",
+          "int",
+          "不可",
+          "FK→t_project (CASCADE) UQ (複合)",
+          "所属プロジェクト"
+         ],
+         [
+          "relative_path",
+          "nvarchar(800)",
+          "不可",
+          "UQ (複合)",
+          "ルートからの相対パス"
+         ],
+         [
+          "file_name",
+          "nvarchar(400)",
+          "不可",
+          "",
+          "ファイル名"
+         ],
+         [
+          "extension",
+          "nvarchar(60)",
+          "不可",
+          "",
+          "拡張子"
+         ],
+         [
+          "language",
+          "nvarchar(30)",
+          "不可",
+          "",
+          "言語 (LanguageKind)"
+         ],
+         [
+          "file_role",
+          "nvarchar(40)",
+          "不可",
+          "",
+          "役割 (FileRole)"
+         ],
+         [
+          "is_generated",
+          "bit",
+          "不可",
+          "",
+          "自動生成 (手で作らない) なら 1 (既定 0)"
+         ],
+         [
+          "generated_reason",
+          "nvarchar(600)",
+          "可",
+          "",
+          "自動生成と判断した理由"
+         ],
+         [
+          "owning_module",
+          "nvarchar(400)",
+          "可",
+          "",
+          "所属する Maven モジュール"
+         ],
+         [
+          "package_name",
+          "nvarchar(600)",
+          "可",
+          "",
+          "Java のパッケージ名"
+         ],
+         [
+          "line_count",
+          "int",
+          "不可",
+          "",
+          "行数 (既定 0)"
+         ],
+         [
+          "byte_size",
+          "bigint",
+          "不可",
+          "",
+          "バイト数 (既定 0)"
+         ],
+         [
+          "sha256",
+          "char(64)",
+          "可",
+          "",
+          "本文の SHA-256"
+         ],
+         [
+          "content",
+          "nvarchar(max)",
+          "可",
+          "",
+          "本文 (上限超過・バイナリは NULL)"
+         ],
+         [
+          "teach_order",
+          "int",
+          "不可",
+          "",
+          "作る順番 (既定 0)"
+         ],
+         [
+          "layer",
+          "nvarchar(40)",
+          "可",
+          "",
+          "層 (CodeLayer)"
+         ],
+         [
+          "summary",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "要約"
+         ],
+         [
+          "registered_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "登録日時 (既定 SYSDATETIME())"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_code_element",
+     "blocks": [
+      {
+       "p": "構造 (型・メンバー・enum 定数・SQL のテーブル / 列など)。親子はファイル内の通し番号 (element_seq / parent_seq) でつなぐ。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "code_element_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "source_file_id",
+          "int",
+          "不可",
+          "FK→t_source_file (CASCADE)",
+          "所属ファイル"
+         ],
+         [
+          "element_seq",
+          "int",
+          "不可",
+          "",
+          "ファイル内の通し番号"
+         ],
+         [
+          "parent_seq",
+          "int",
+          "不可",
+          "",
+          "親の通し番号 (最上位は 0) (既定 0)"
+         ],
+         [
+          "element_kind",
+          "nvarchar(30)",
+          "不可",
+          "",
+          "種類 (ElementKind)"
+         ],
+         [
+          "element_name",
+          "nvarchar(400)",
+          "不可",
+          "",
+          "名前"
+         ],
+         [
+          "signature",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "宣言"
+         ],
+         [
+          "modifiers",
+          "nvarchar(200)",
+          "可",
+          "",
+          "修飾子"
+         ],
+         [
+          "base_types",
+          "nvarchar(1000)",
+          "可",
+          "",
+          "継承・実装"
+         ],
+         [
+          "annotations",
+          "nvarchar(600)",
+          "可",
+          "",
+          "アノテーション"
+         ],
+         [
+          "start_line",
+          "int",
+          "不可",
+          "",
+          "開始行 (既定 0)"
+         ],
+         [
+          "end_line",
+          "int",
+          "不可",
+          "",
+          "終了行 (既定 0)"
+         ],
+         [
+          "depth",
+          "int",
+          "不可",
+          "",
+          "入れ子の深さ (既定 0)"
+         ],
+         [
+          "doc_comment",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "Javadoc の 1 文目"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_file_dependency",
+     "blocks": [
+      {
+       "p": "ファイル間の依存。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "file_dependency_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "project_id",
+          "int",
+          "不可",
+          "FK→t_project (CASCADE)",
+          "所属プロジェクト"
+         ],
+         [
+          "from_file_id",
+          "int",
+          "不可",
+          "",
+          "使う側"
+         ],
+         [
+          "to_file_id",
+          "int",
+          "可",
+          "",
+          "使われる側 (外部は NULL)"
+         ],
+         [
+          "dependency_kind",
+          "nvarchar(30)",
+          "不可",
+          "",
+          "種類 (DependencyKind)"
+         ],
+         [
+          "detail",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "内容 (型名など)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_project_package",
+     "blocks": [
+      {
+       "p": "pom.xml の依存・プラグイン (解決した版と書かれたままの版)。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "project_package_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "project_id",
+          "int",
+          "不可",
+          "FK→t_project (CASCADE)",
+          "所属プロジェクト"
+         ],
+         [
+          "pom_path",
+          "nvarchar(800)",
+          "不可",
+          "",
+          "pom.xml の相対パス"
+         ],
+         [
+          "package_kind",
+          "nvarchar(20)",
+          "不可",
+          "",
+          "dependency / plugin"
+         ],
+         [
+          "group_id",
+          "nvarchar(300)",
+          "不可",
+          "",
+          "groupId"
+         ],
+         [
+          "artifact_id",
+          "nvarchar(300)",
+          "不可",
+          "",
+          "artifactId"
+         ],
+         [
+          "package_version",
+          "nvarchar(200)",
+          "可",
+          "",
+          "解決した版 (${prop} を展開)"
+         ],
+         [
+          "raw_version",
+          "nvarchar(200)",
+          "可",
+          "",
+          "pom.xml に書かれたままの版"
+         ],
+         [
+          "scope",
+          "nvarchar(40)",
+          "可",
+          "",
+          "scope"
+         ],
+         [
+          "purpose",
+          "nvarchar(1000)",
+          "可",
+          "",
+          "用途の説明"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_scan_log",
+     "blocks": [
+      {
+       "p": "読み込みのログ。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "scan_log_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "project_id",
+          "int",
+          "可",
+          "",
+          "プロジェクト (FK 制約は無い)"
+         ],
+         [
+          "logged_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "記録日時 (既定 SYSDATETIME())"
+         ],
+         [
+          "log_level",
+          "nvarchar(20)",
+          "不可",
+          "",
+          "レベル"
+         ],
+         [
+          "category",
+          "nvarchar(60)",
+          "不可",
+          "",
+          "分類"
+         ],
+         [
+          "message",
+          "nvarchar(4000)",
+          "不可",
+          "",
+          "内容"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_tutorial",
+     "blocks": [
+      {
+       "p": "手順書 1 冊。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "tutorial_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "手順書番号"
+         ],
+         [
+          "project_id",
+          "int",
+          "不可",
+          "FK→t_project (CASCADE)",
+          "元のプロジェクト"
+         ],
+         [
+          "title",
+          "nvarchar(600)",
+          "不可",
+          "",
+          "タイトル"
+         ],
+         [
+          "subtitle",
+          "nvarchar(1000)",
+          "可",
+          "",
+          "副題"
+         ],
+         [
+          "options_json",
+          "nvarchar(max)",
+          "可",
+          "",
+          "生成の指定 (JSON)"
+         ],
+         [
+          "step_count",
+          "int",
+          "不可",
+          "",
+          "手順数 (既定 0)"
+         ],
+         [
+          "chapter_count",
+          "int",
+          "不可",
+          "",
+          "章数 (既定 0)"
+         ],
+         [
+          "generated_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "生成日時 (既定 SYSDATETIME())"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_tutorial_step",
+     "blocks": [
+      {
+       "p": "手順 1 件。操作・確認・つまずきは改行区切り (項目内の改行は別の文字に置き換えて保存)。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "tutorial_step_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "tutorial_id",
+          "int",
+          "不可",
+          "FK→t_tutorial (CASCADE)",
+          "所属手順書"
+         ],
+         [
+          "chapter_no",
+          "int",
+          "不可",
+          "",
+          "章番号"
+         ],
+         [
+          "chapter_title",
+          "nvarchar(600)",
+          "不可",
+          "",
+          "章の題名"
+         ],
+         [
+          "step_no",
+          "int",
+          "不可",
+          "",
+          "手順番号"
+         ],
+         [
+          "step_label",
+          "nvarchar(40)",
+          "不可",
+          "",
+          "表示ラベル"
+         ],
+         [
+          "title",
+          "nvarchar(1000)",
+          "不可",
+          "",
+          "題名"
+         ],
+         [
+          "step_kind",
+          "nvarchar(40)",
+          "不可",
+          "",
+          "種類 (StepKind)"
+         ],
+         [
+          "target_path",
+          "nvarchar(1000)",
+          "可",
+          "",
+          "作るファイル"
+         ],
+         [
+          "source_file_id",
+          "int",
+          "可",
+          "",
+          "元ファイル (FK 制約は無い)"
+         ],
+         [
+          "is_generated",
+          "bit",
+          "不可",
+          "",
+          "自動生成の手順なら 1 (既定 0)"
+         ],
+         [
+          "goal",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "ねらい"
+         ],
+         [
+          "operations_title",
+          "nvarchar(60)",
+          "可",
+          "",
+          "操作欄の見出し"
+         ],
+         [
+          "operations",
+          "nvarchar(max)",
+          "可",
+          "",
+          "操作"
+         ],
+         [
+          "body",
+          "nvarchar(max)",
+          "可",
+          "",
+          "説明"
+         ],
+         [
+          "code_block",
+          "nvarchar(max)",
+          "可",
+          "",
+          "入力するコード"
+         ],
+         [
+          "code_language",
+          "nvarchar(30)",
+          "可",
+          "",
+          "コードの言語"
+         ],
+         [
+          "explanation",
+          "nvarchar(max)",
+          "可",
+          "",
+          "解説"
+         ],
+         [
+          "check_point",
+          "nvarchar(max)",
+          "可",
+          "",
+          "確認"
+         ],
+         [
+          "pitfalls",
+          "nvarchar(max)",
+          "可",
+          "",
+          "つまずきやすい点"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_tutorial_term",
+     "blocks": [
+      {
+       "p": "その手順書の用語。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "tutorial_term_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "tutorial_id",
+          "int",
+          "不可",
+          "FK→t_tutorial (CASCADE)",
+          "所属手順書"
+         ],
+         [
+          "term",
+          "nvarchar(400)",
+          "不可",
+          "",
+          "用語"
+         ],
+         [
+          "category",
+          "nvarchar(60)",
+          "不可",
+          "",
+          "分類"
+         ],
+         [
+          "description",
+          "nvarchar(4000)",
+          "不可",
+          "",
+          "説明"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "m_definition_source",
+     "blocks": [
+      {
+       "p": "公式の取得元 (初期 7 か所)。URL の {JLS} {JDK} {API} {GROUP} {ARTIFACT} は取得時に置き換える。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "source_key",
+          "nvarchar(40)",
+          "不可",
+          "PK",
+          "取得元キー"
+         ],
+         [
+          "title",
+          "nvarchar(200)",
+          "不可",
+          "",
+          "表示名"
+         ],
+         [
+          "url",
+          "nvarchar(600)",
+          "不可",
+          "",
+          "URL (置き換え記号付き)"
+         ],
+         [
+          "source_kind",
+          "nvarchar(30)",
+          "不可",
+          "",
+          "種別 (SPEC_INDEX / JDK_RELEASES / JLS_LEXICAL / JEP_LIST / API_PACKAGES / API_TYPES / MAVEN_METADATA)"
+         ],
+         [
+          "tech",
+          "nvarchar(20)",
+          "不可",
+          "",
+          "技術 (JAVA_SPEC / JDK / JAVA / JEP / JAVA_API / MAVEN)"
+         ],
+         [
+          "fetch_order",
+          "int",
+          "不可",
+          "",
+          "取得順 (前の結果で後の URL を作る) (既定 100)"
+         ],
+         [
+          "is_enabled",
+          "bit",
+          "不可",
+          "",
+          "取得対象なら 1 (既定 1)"
+         ],
+         [
+          "remarks",
+          "nvarchar(1000)",
+          "可",
+          "",
+          "備考"
+         ],
+         [
+          "last_fetched_at",
+          "datetime2(0)",
+          "可",
+          "",
+          "最終取得日時"
+         ],
+         [
+          "last_status",
+          "nvarchar(1000)",
+          "可",
+          "",
+          "最終取得の状態"
+         ],
+         [
+          "last_content_hash",
+          "char(64)",
+          "可",
+          "",
+          "前回本文の SHA-256"
+         ],
+         [
+          "last_resolved_url",
+          "nvarchar(600)",
+          "可",
+          "",
+          "前回実際に取得した URL"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "m_language_keyword",
+     "blocks": [
+      {
+       "p": "キーワード・演算子・API (技術 + 分類 + 語で一意。UNIQUE キーの 1,700 バイト上限のため keyword は nvarchar(380))。 複合一意制約: (tech, category, keyword)。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "language_keyword_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "tech",
+          "nvarchar(20)",
+          "不可",
+          "UQ (複合)",
+          "技術"
+         ],
+         [
+          "category",
+          "nvarchar(30)",
+          "不可",
+          "UQ (複合)",
+          "分類 (予約語 / 文脈キーワード / 区切り子 / 演算子 / リテラル / モジュール / パッケージ / 型 等)"
+         ],
+         [
+          "keyword",
+          "nvarchar(380)",
+          "不可",
+          "UQ (複合)",
+          "語・名前"
+         ],
+         [
+          "detail",
+          "nvarchar(400)",
+          "可",
+          "",
+          "補足 (出典の節など)"
+         ],
+         [
+          "doc_url",
+          "nvarchar(1000)",
+          "可",
+          "",
+          "説明ページ"
+         ],
+         [
+          "source_key",
+          "nvarchar(40)",
+          "不可",
+          "",
+          "取得元キー"
+         ],
+         [
+          "updated_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "更新日時 (既定 SYSDATETIME())"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "m_language_feature",
+     "blocks": [
+      {
+       "p": "JEP・JDK のリリース・仕様書の版・Maven の最新版 (技術 + 版 + 名前で一意)。 複合一意制約: (tech, version, feature_name)。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "language_feature_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "tech",
+          "nvarchar(20)",
+          "不可",
+          "UQ (複合)",
+          "技術"
+         ],
+         [
+          "version",
+          "nvarchar(40)",
+          "不可",
+          "UQ (複合)",
+          "版"
+         ],
+         [
+          "version_label",
+          "nvarchar(200)",
+          "可",
+          "",
+          "版の表示名"
+         ],
+         [
+          "feature_name",
+          "nvarchar(600)",
+          "不可",
+          "UQ (複合)",
+          "機能・名前"
+         ],
+         [
+          "description",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "説明 (状態・GA 日・最新の安定版など)"
+         ],
+         [
+          "doc_url",
+          "nvarchar(1000)",
+          "可",
+          "",
+          "URL"
+         ],
+         [
+          "keywords",
+          "nvarchar(600)",
+          "可",
+          "",
+          "関係する語"
+         ],
+         [
+          "source_key",
+          "nvarchar(40)",
+          "不可",
+          "",
+          "取得元キー"
+         ],
+         [
+          "updated_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "更新日時 (既定 SYSDATETIME())"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "t_definition_update_log",
+     "blocks": [
+      {
+       "p": "反映の履歴。"
+      },
+      {
+       "table": {
+        "head": [
+         "列名",
+         "型",
+         "NULL",
+         "キー",
+         "説明"
+        ],
+        "widths": [
+         "40mm",
+         "30mm",
+         "12mm",
+         "30mm",
+         ""
+        ],
+        "rows": [
+         [
+          "definition_update_log_id",
+          "int IDENTITY",
+          "不可",
+          "PK",
+          "連番"
+         ],
+         [
+          "updated_at",
+          "datetime2(0)",
+          "不可",
+          "",
+          "日時 (既定 SYSDATETIME())"
+         ],
+         [
+          "source_key",
+          "nvarchar(40)",
+          "不可",
+          "",
+          "取得元キー"
+         ],
+         [
+          "added_count",
+          "int",
+          "不可",
+          "",
+          "追加 (既定 0)"
+         ],
+         [
+          "changed_count",
+          "int",
+          "不可",
+          "",
+          "変更 (既定 0)"
+         ],
+         [
+          "removed_count",
+          "int",
+          "不可",
+          "",
+          "削除 (既定 0)"
+         ],
+         [
+          "message",
+          "nvarchar(2000)",
+          "可",
+          "",
+          "内容 (件数・ページ数・文字数・URL)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "インデックス",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "インデックス",
+         "テーブル (列)"
+        ],
+        "widths": [
+         "60mm",
+         ""
+        ],
+        "rows": [
+         [
+          "IX_m_item_template_match",
+          "m_item_template (match_kind, match_value)"
+         ],
+         [
+          "IX_t_project_name",
+          "t_project (project_name)"
+         ],
+         [
+          "IX_t_source_file_role",
+          "t_source_file (project_id, file_role)"
+         ],
+         [
+          "IX_t_source_file_order",
+          "t_source_file (project_id, teach_order)"
+         ],
+         [
+          "IX_t_code_element_file",
+          "t_code_element (source_file_id, element_seq)"
+         ],
+         [
+          "IX_t_file_dependency_from",
+          "t_file_dependency (project_id, from_file_id)"
+         ],
+         [
+          "IX_t_project_package",
+          "t_project_package (project_id)"
+         ],
+         [
+          "IX_t_scan_log_at",
+          "t_scan_log (project_id, logged_at DESC)"
+         ],
+         [
+          "IX_t_tutorial_project",
+          "t_tutorial (project_id, generated_at DESC)"
+         ],
+         [
+          "IX_t_tutorial_step_order",
+          "t_tutorial_step (tutorial_id, step_no)"
+         ],
+         [
+          "IX_t_tutorial_term",
+          "t_tutorial_term (tutorial_id)"
+         ],
+         [
+          "IX_m_language_keyword_source",
+          "m_language_keyword (source_key)"
+         ],
+         [
+          "IX_m_language_feature_source",
+          "m_language_feature (source_key)"
+         ],
+         [
+          "IX_t_definition_update_log_at",
+          "t_definition_update_log (updated_at DESC)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "ER の関係",
+     "blocks": [
+      {
+       "p": "t_project を親に t_source_file・t_file_dependency・t_project_package・t_tutorial が ON DELETE CASCADE でつながり、t_source_file の下に t_code_element、t_tutorial の下に t_tutorial_step・t_tutorial_term が CASCADE でつながる。t_scan_log.project_id・t_tutorial_step.source_file_id・t_file_dependency の from / to は FK 制約を持たない参照。t_code_element の親子は (source_file_id, parent_seq → element_seq) の論理参照。定義系 (m_definition_source・m_language_keyword・m_language_feature・t_definition_update_log) は source_key で論理的に結び付く。"
+      }
+     ]
+    },
+    {
+     "title": "ファイル形式と保存先",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "形式・項目",
+         "場所"
+        ],
+        "widths": [
+         "38mm",
+         "",
+         "48mm"
+        ],
+        "rows": [
+         [
+          "appsettings.properties",
+          "Java の properties (UTF-8)。connection=接続文字列",
+          "作業フォルダーまたはアプリのフォルダー (EXE 版は app フォルダー。build.ps1 は配置時に引き継ぐ)"
+         ],
+         [
+          "error.log",
+          "画面に出せない例外のスタックトレースを追記",
+          "アプリのフォルダー"
+         ],
+         [
+          "手順書 .md / .html / .txt",
+          "BOM 付き UTF-8",
+          "⑥ の書き出し先 (既定 ドキュメント\\SourceTutorJava)"
+         ],
+         [
+          "options_json",
+          "生成の指定",
+          "t_tutorial.options_json"
+         ],
+         [
+          "--shots の PNG",
+          "01_register.png 〜 09_reset.png",
+          "指定フォルダー (build\\screenshots)"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "外部インターフェース",
+   "sections": [
+    {
+     "title": "公式の取得 (⑦)",
+     "blocks": [
+      {
+       "p": "HTTP GET (java.net.http、タイムアウト definition.timeout_seconds、User-Agent definition.user_agent)。認証なし。"
+      },
+      {
+       "table": {
+        "head": [
+         "source_key",
+         "順",
+         "URL",
+         "解析"
+        ],
+        "widths": [
+         "32mm",
+         "10mm",
+         "70mm",
+         ""
+        ],
+        "rows": [
+         [
+          "java-spec-index",
+          "10",
+          "https://docs.oracle.com/javase/specs/",
+          "JavaSpecParser (JLS / JVMS の版)"
+         ],
+         [
+          "openjdk-releases",
+          "20",
+          "https://openjdk.org/projects/jdk/",
+          "OpenJdkParser (版と GA 日)"
+         ],
+         [
+          "jls-lexical",
+          "30",
+          "https://docs.oracle.com/javase/specs/jls/se{JLS}/html/jls-3.html",
+          "JavaSpecParser (§3.9 / 3.11 / 3.12、name= と id= の両方)"
+         ],
+         [
+          "openjdk-jeps",
+          "40",
+          "https://openjdk.org/projects/jdk/{JDK}/ (10〜最新の GA)",
+          "OpenJdkParser (JEP 番号・題名・状態)"
+         ],
+         [
+          "javase-api-packages",
+          "50",
+          "https://docs.oracle.com/en/java/javase/{API}/docs/api/element-list",
+          "JavadocIndexParser"
+         ],
+         [
+          "javase-api-types",
+          "60",
+          "https://docs.oracle.com/en/java/javase/{API}/docs/api/type-search-index.js",
+          "JavadocIndexParser"
+         ],
+         [
+          "maven-central",
+          "70",
+          "https://repo.maven.apache.org/maven2/{GROUP}/{ARTIFACT}/maven-metadata.xml",
+          "MavenMetadataParser (<versions> から安定版を選ぶ)"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "コマンドライン引数・システムプロパティ・環境変数",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "種類",
+         "名前",
+         "内容"
+        ],
+        "widths": [
+         "28mm",
+         "52mm",
+         ""
+        ],
+        "rows": [
+         [
+          "引数",
+          "--bulk",
+          "一括登録の画面だけを開く"
+         ],
+         [
+          "引数",
+          "--shots <フォルダー>",
+          "全タブと一括登録・全消去の確認画面を撮って終了する"
+         ],
+         [
+          "システムプロパティ",
+          "-Dsourcetutor.connection=…",
+          "接続文字列 (最優先)"
+         ],
+         [
+          "環境変数",
+          "SOURCETUTOR_CONNECTION",
+          "接続文字列"
+         ],
+         [
+          "環境変数",
+          "SOURCETUTOR_SHOTS_SOURCE / _PARENT",
+          "--shots で ① に入れるフォルダー / 一括登録で探す親フォルダー"
+         ],
+         [
+          "環境変数",
+          "SOURCETUTOR_SHOTS_FETCH=1",
+          "--shots の最初に ⑦ で実際に取得・反映する"
+         ],
+         [
+          "JVM オプション (EXE)",
+          "--enable-native-access=ALL-UNNAMED, -Djava.library.path=$APPDIR, -Dfile.encoding=UTF-8, -Dsun.java2d.uiScale.enabled=true",
+          "DLL の読み込み・文字コード・表示倍率"
+         ],
+         [
+          "スクリプト",
+          "build.ps1 [-RunTests]",
+          "mvn clean package → jpackage → 配置 → ショートカット"
+         ],
+         [
+          "スクリプト",
+          "build\\setup-database.ps1",
+          "db\\01 → 02 を sqlcmd -f 65001 で流す"
+         ],
+         [
+          "スクリプト",
+          "build\\run-app.ps1 [引数]",
+          "mvn package して java -cp で起動 (--bulk / --shots も渡せる)"
+         ],
+         [
+          "スクリプト",
+          "build\\make-samples.ps1",
+          "samples を作り直す (SampleMaker)"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "処理仕様",
+   "sections": [
+    {
+     "title": "マスクと構造抽出",
+     "blocks": [
+      {
+       "ul": [
+        "JavaCodeMasker: コメントを空白に、文字列・文字・テキストブロックは引用符を残して中身を空白にする (文字数と改行位置を保つ)。テキストブロック内の \\\"\"\" は終わりではない。閉じない文字列は改行で打ち切る。",
+        "JavaParser: { と ; で区切り、( と [ は閉じかっこまで飛ばす。ヘッダーからアノテーションを外し、かっこ外の = → フィールド初期化、class / interface / enum / record / @interface → 型、かっこ外の ( → メソッド / コンストラクター、record のコンパクト コンストラクター、それ以外は初期化ブロック。型の直下でしかメンバーを数えない。Javadoc は 1 文目。",
+        "JavaFeatureDetector: 必ず含まれる文字列を indexOf で探してから正規表現を当てる (Anchored)。switch の -> とラムダを区別、型引数の < > は演算子にしない、文脈キーワードは文脈が合うときだけ数える。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "役割と層",
+     "blocks": [
+      {
+       "p": "役割は module-info / package-info → テスト → main → 型の種類 → 継承元 (JFrame / JDialog は画面、J で始まる Swing 部品は画面部品、Exception は例外) の順。継承元がプロジェクト内の画面の土台なら継承先も画面 (後段で継承をたどる)。層はパッケージ名の語を末尾から見る (forms / views → 画面、win / framework / base → 画面の土台、controls / components → 画面共通、navigation / menu → メニュー構成、repository / dao → リポジトリ、service / logic → 業務ロジック、data / db / jdbc → DB 接続、model / entity / dto → データの型、util / common / core → 共通の道具)。決まらなければ名前の語尾 (語の切れ目まで見る)。"
+      }
+     ]
+    },
+    {
+     "title": "自動生成の判定",
+     "blocks": [
+      {
+       "p": "target/・.class・.classpath / .project / .settings・.vscode/・.idea/・Maven Wrapper・dependency-reduced-pom.xml、および pom.xml の maven-dependency-plugin の出力先 (例 ${project.basedir}/native) にあるバイナリ。execution ごとの出力先は ; でつないで全部残す。"
+      }
+     ]
+    },
+    {
+     "title": "依存と教える順番",
+     "blocks": [
+      {
+       "p": "型の索引 (完全修飾名、パッケージ → 単純名) を作り、参照名を 単独の import → 同じパッケージ → * の import の順に解決する。import static は型への依存。教える順番は 層 → 層の中は依存先が先。循環では待ちの数が最も少ないものから進める。層をまたぐ後方の型参照は「この時点では赤い波線が出る (後で作る)」と確認に書く。"
+      }
+     ]
+    },
+    {
+     "title": "手順の中身",
+     "blocks": [
+      {
+       "ul": [
+        "操作: m_item_template を ファイル名 → 役割 → 拡張子 の順に引く。",
+        "コード: 本文の全文 (上限超過は「元のファイルをコピー」)。",
+        "解説 (CodeExplainer): 役割 / package と置き場所 / import (自作・Java SE の API とモジュール・pom の依存) / 型とメンバー / 行ごとの読み進め方 / 書き方 (公式: JDK xx の JEP nnn で正式化) / 使っている自作の型 / API の説明ページ。",
+        "確認: 保存して［問題］パネル、public 型とファイル名の一致、後で作る型、mvn -q compile。つまずき: package とフォルダー、release より新しい書き方、テキストブロック、Swing のスレッド、長いファイル、日本語。",
+        "名前からの推測はフィールドに動詞を当てない。動詞で始まらない引数なしのメソッドは「○○ の値を返す処理」とする。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "公式の解析の要点",
+     "blocks": [
+      {
+       "ul": [
+        "JLS は SE 27 から目印が <a name> → <div id> に変わったので両方を探す。§3.9 は見出し 3.9 から 3.10 まで (true / false / null はリテラル)。",
+        "演算子表の入れ子の <code class=\"literal\"> の直後の文字を読む。JEP 一覧は JDK 10 と 11 以降で書式が違うが「番号: リンク」の 1 つの正規表現で読む。題名末尾の (Preview) 等を外して比べる。",
+        "type-search-index.js の型にモジュールが無い版は element-list から引く。maven-metadata.xml の latest / release はプレリリースのことがあるので <versions> から安定版を選び、jre11 / x64 のような印はいまの版に合わせる。",
+        "公式のキーワードのうち JavaParser.REVIEWED_KEYWORDS (68 語) に無い語を「解析器が知らない語」とする。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "非機能",
+   "sections": [
+    {
+     "title": "性能",
+     "blocks": [
+      {
+       "p": "時間のかかる処理は SwingWorker で裏に出し、ProgressPanel で状態と中止を示す。README の実測 (素材 13.5 万行): 読み込み + 解析 3.4 秒、登録 1.8 秒、生成 + 保存 3.0 秒、書き出し 3 形式 1.4 秒。HTML は 15.8 MB (行番号を別列、手順の箱は content-visibility:auto)。"
+      }
+     ]
+    },
+    {
+     "title": "セキュリティ",
+     "blocks": [
+      {
+       "ul": [
+        "DB は Windows 統合認証 (Integrated Security)。パスワードは持たない。",
+        "利用者認証・権限は無い (ローカルの単一利用者)。",
+        "外部へは ⑦ の HTTPS GET だけ (ソースは送らない)。",
+        "読み込んだ本文はそのまま DB と手順書に入る (伏字化はしない。samples にはテストのダミー値 Password=secret; が 2 か所あることを README に明記)。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "ログ・エラー処理",
+     "blocks": [
+      {
+       "ul": [
+        "読み込みのログは t_scan_log、反映の履歴は t_definition_update_log、⑦ の経過は［ログ］タブ。",
+        "画面に出せない例外は error.log に追記 (Thread.setDefaultUncaughtExceptionHandler)。",
+        "操作の例外はダイアログ (SQLException は Database.explain で説明を付ける) とステータスバー。中止は「中止しました。」。",
+        "登録は 1 トランザクション、一括登録は 1 件ずつ、全消去も 1 トランザクション。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "可用性・バックアップ",
+     "blocks": [
+      {
+       "p": "ローカル単体。全消去はバックアップを取らない。DB のバックアップは SQL Server の機能で行う。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "設定",
+   "sections": [
+    {
+     "title": "接続設定",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "優先順",
+         "設定元",
+         "内容"
+        ],
+        "widths": [
+         "16mm",
+         "62mm",
+         ""
+        ],
+        "rows": [
+         [
+          "1",
+          "起動オプション -Dsourcetutor.connection",
+          "接続文字列"
+         ],
+         [
+          "2",
+          "環境変数 SOURCETUTOR_CONNECTION",
+          "接続文字列"
+         ],
+         [
+          "3",
+          "作業フォルダー → アプリのフォルダーの appsettings.properties",
+          "connection=Data Source=...;Initial Catalog=...;Integrated Security=True"
+         ],
+         [
+          "4",
+          "既定値 (ConnectionStrings.DEFAULT)",
+          ".\\SQLEXPRESS の SourceTutorJavaDb に Windows 統合認証"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "接続文字列は ADO.NET 形式で書けば JDBC の URL に読み替える (ConnectionStrings)。ステータスバーと「このアプリについて」に接続先を表示する。資格情報は含まない。"
+      }
+     ]
+    },
+    {
+     "title": "マスタ設定",
+     "blocks": [
+      {
+       "p": "m_setting の 12 項目は機能説明書 付録 A のとおり。tutorial.default_title_suffix と tutorial.long_file_lines は現行のソースでは参照していない (④ の画面はタイトルと 600 行を自分で組み立てる)。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ビルド・配置・運用",
+   "sections": [
+    {
+     "title": "ビルドと配置 (build.ps1)",
+     "blocks": [
+      {
+       "ul": [
+        "target\\dist と target\\jpackage-input を先に強制削除 (jpackage の EXE は読み取り専用で mvn clean が失敗するため)。",
+        "mvn clean package -DskipTests (-RunTests ならテストも)。JAR のマニフェストに起動クラス sourcetutor.app.Program と lib/ のクラスパス。",
+        "JAR・lib・統合認証の DLL・db を 1 フォルダーに集め jpackage --type app-image --name SourceTutorJava --app-version 1.0.0。--add-modules は一覧を明示 (java.desktop・java.sql・java.net.http・java.xml・jdk.charsets・jdk.localedata ほか)。",
+        "%LOCALAPPDATA%\\Programs\\SourceTutorJava へ配置 (appsettings.properties は引き継ぐ)。デスクトップとスタートメニューにショートカット。"
+       ]
+      },
+      {
+       "code": "powershell -ExecutionPolicy Bypass -File build\\setup-database.ps1\npwsh -File build.ps1            # 配置まで\npwsh -File build\\run-app.ps1    # 開発時: ビルドして起動\nmvn test                        # テスト"
+      }
+     ]
+    },
+    {
+     "title": "運用",
+     "blocks": [
+      {
+       "ul": [
+        "試した登録は ① の削除または全消去で片付ける。",
+        "公式の更新は必要なときに ⑦ で取り込み、④ で作り直す。",
+        "DB のバックアップは SQL Server の機能で行う。書き出したファイルは DB と独立している。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "テスト",
+   "sections": [
+    {
+     "title": "テストの種類と件数",
+     "blocks": [
+      {
+       "p": "JUnit 5。mvn test で実行する。324 件 (target\\surefire-reports の 2026-10-11 の実行結果。失敗・エラー・スキップ 0。以後テストコードの変更は無い)。"
+      },
+      {
+       "table": {
+        "head": [
+         "テストクラス",
+         "件数",
+         "主な確認"
+        ],
+        "widths": [
+         "55mm",
+         "14mm",
+         ""
+        ],
+        "rows": [
+         [
+          "JavaParserTest",
+          "36",
+          "型・メンバー・enum・record・注釈・ラムダの初期化子"
+         ],
+         [
+          "JavaFeatureDetectorTest",
+          "32",
+          "書き方・キーワード・演算子の検出"
+         ],
+         [
+          "OpenJdkParserTest",
+          "29",
+          "JDK 10〜27 の JEP・リリース一覧"
+         ],
+         [
+          "TutorialBuilderTest",
+          "28",
+          "章立て・1 ファイル 1 手順・オプション"
+         ],
+         [
+          "JavaCodeMaskerTest",
+          "17",
+          "コメント・文字列・テキストブロックのマスク"
+         ],
+         [
+          "CodeExplainerTest",
+          "17",
+          "解説・JEP / API / Maven の補足"
+         ],
+         [
+          "FileClassifierTest",
+          "16",
+          "役割・層 (語の切れ目)・自動生成"
+         ],
+         [
+          "ProjectAnalyzerTest",
+          "13",
+          "解析の通し・依存・順番・循環"
+         ],
+         [
+          "LanguageDefinitionServiceTest",
+          "13",
+          "⑦ の取得・差分・反映・失敗時に消さない・0 件は失敗"
+         ],
+         [
+          "RepositoryAndServiceTest",
+          "13",
+          "登録 → 読み戻し → 生成 → 保存 → 削除"
+         ],
+         [
+          "PomParserTest",
+          "12",
+          "pom.xml (${prop}・copy の出力先)"
+         ],
+         [
+          "MaterialTest",
+          "12",
+          "素材 13.5 万行の層と章・秘密情報が無いこと"
+         ],
+         [
+          "ExporterTest",
+          "11",
+          "書き出し・HTML のリンク・BOM"
+         ],
+         [
+          "JavadocAndMavenParserTest",
+          "11",
+          "element-list・type-search-index・Maven の安定版"
+         ],
+         [
+          "SourceScannerTest",
+          "10",
+          "走査・除外・文字コード"
+         ],
+         [
+          "SqlAndBuildScriptParserTest",
+          "10",
+          "SQL・build.ps1 (jpackage の引数)"
+         ],
+         [
+          "DefinitionCatalogTest",
+          "9",
+          "控えの版が公式と一致すること"
+         ],
+         [
+          "MaintenanceAndBulkTest",
+          "9",
+          "一括登録・全消去"
+         ],
+         [
+          "JavaSpecParserTest",
+          "8",
+          "JLS SE 25 / 27 (目印の違い)"
+         ],
+         [
+          "ConnectionStringsTest",
+          "8",
+          "接続文字列の読み替え"
+         ],
+         [
+          "UiSmokeTest",
+          "8",
+          "画面の組み立て"
+         ],
+         [
+          "SelfScanAndDbFlowTest",
+          "2",
+          "自己解析と ①→④→⑥"
+         ]
+        ]
+       }
+      },
+      {
+       "p": "DB を使うテストは SourceTutorJavaDb_Test を db/*.sql の名前を置き換えて毎回作り直す (本番に触れない)。SQL Server に繋がらないと飛ばさずに失敗する。公式のページは src/test/resources/official の控え 28 枚で解析し、通信は FakeDownloader に差し替える。"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "制約事項・既知の課題",
+   "sections": [
+    {
+     "title": "制約事項",
+     "blocks": [
+      {
+       "ul": [
+        "軽量パーサーのため型の解決はしない (同名の型は最初に見つかった方)。ローカルクラス・匿名クラスは構造にしない。",
+        "JEP は JDK 10 以降のページだけ。",
+        "Java SE API の説明ページは公式の最新の GA を指す (ソースの release と版が違うことがある)。",
+        "画面レイアウトの再現手順は作らない。",
+        "VS Code の拡張機能のメニュー名は英語表示に合わせている (更新で変わることがある)。",
+        "手順書の文章は型に当てはめて作る。業務的な背景は書けない。"
+       ]
+      }
+     ]
+    },
+    {
+     "title": "既知の課題",
+     "blocks": [
+      {
+       "ul": [
+        "m_setting の tutorial.default_title_suffix と tutorial.long_file_lines はソースから参照されていない。",
+        "--shots で撮った画像はウィンドウの中身 (ルートペイン) だけで、タイトルバーは写らない。"
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "title": "ソースファイル一覧",
+   "appendix": true,
+   "sections": [
+    {
+     "title": "src/main/java/sourcetutor",
+     "blocks": [
+      {
+       "p": "役割はクラス先頭の Javadoc の 1 文目を引用した (空欄は Javadoc が無いもの)。"
+      },
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "行数",
+         "役割"
+        ],
+        "widths": [
+         "68mm",
+         "13mm",
+         ""
+        ],
+        "rows": [
+         [
+          "app/AppIcon.java",
+          "49",
+          "ウィンドウのアイコン（青い角丸に、手順書の紙と「J」）。"
+         ],
+         [
+          "app/AppState.java",
+          "90",
+          "画面どうしで共有する状態（選んだプロジェクト・手順書）と、画面の移動の依頼。"
+         ],
+         [
+          "app/ListTableModel.java",
+          "95",
+          "一覧を表に出すための汎用の表モデル。"
+         ],
+         [
+          "app/MainFrame.java",
+          "172",
+          "メイン画面。"
+         ],
+         [
+          "app/Program.java",
+          "78",
+          "起動の入口。"
+         ],
+         [
+          "app/SampleMaker.java",
+          "81",
+          "画面を使わずに「登録 → 生成 → 書き出し」を 1 回で行うコマンド（samples/ の手順書を作るのに使う）。"
+         ],
+         [
+          "app/ScreenshotRunner.java",
+          "285",
+          "--shots で起動したときに、全タブと一括登録・全消去の確認画面を順に開いて PNG に撮る（動作確認用）。"
+         ],
+         [
+          "app/UiTheme.java",
+          "253",
+          "画面共通の色・フォント・部品の作り方。"
+         ],
+         [
+          "app/controls/CodeViewer.java",
+          "97",
+          "行番号つきのコード表示（読み取り専用）。"
+         ],
+         [
+          "app/controls/ProgressPanel.java",
+          "131",
+          "時間のかかる処理の進み具合（プログレスバー・いまの状態・中止ボタン）。"
+         ],
+         [
+          "app/forms/BulkRegisterDialog.java",
+          "230",
+          "一括登録: 親フォルダーの下にある Maven プロジェクトを探して、まとめて登録する。"
+         ],
+         [
+          "app/forms/ResetDatabaseDialog.java",
+          "112",
+          "全消去の確認画面。"
+         ],
+         [
+          "app/views/AnalysisView.java",
+          "146",
+          "③ 解析結果: 依存関係・Maven の依存・自動生成ファイル・作る順番・使っている書き方。"
+         ],
+         [
+          "app/views/DefinitionView.java",
+          "253",
+          "⑦ 定義の更新: Java の言語仕様（JLS）・JEP・Java SE API・Maven Central の最新版を公式から取り込む。"
+         ],
+         [
+          "app/views/ExportView.java",
+          "205",
+          "⑥ 書き出し: Markdown / HTML / テキストのファイルにする。"
+         ],
+         [
+          "app/views/GenerateView.java",
+          "232",
+          "④ 手順書を作る: オプションを選んで生成し、章の一覧を確かめる。"
+         ],
+         [
+          "app/views/ProjectPicker.java",
+          "60",
+          "登録済みのプロジェクトを選ぶ欄（②・③・④ で共通）。"
+         ],
+         [
+          "app/views/ReaderView.java",
+          "236",
+          "⑤ 手順書を読む: 章と手順の木から 1 手順ずつ表示する。"
+         ],
+         [
+          "app/views/RegisterView.java",
+          "364",
+          "① ソース登録: フォルダーを読み込んで解析し、内容を確かめてから DB に登録する。"
+         ],
+         [
+          "app/views/SourceBrowserView.java",
+          "156",
+          "② ソース閲覧: 登録したファイルを作る順に並べ、本文と構造（クラス・メソッド）を見る。"
+         ],
+         [
+          "app/views/ViewBase.java",
+          "122",
+          "7 つのタブの共通の土台。"
+         ],
+         [
+          "core/analysis/BuildScriptParser.java",
+          "97",
+          "ビルドスクリプト（build.ps1 / .bat / .sh）から、jpackage での EXE 化と配置のしかたを読み取る。"
+         ],
+         [
+          "core/analysis/DependencyAnalyzer.java",
+          "227",
+          "ファイル間の依存を作り、教える順番（teachOrder）を決める。"
+         ],
+         [
+          "core/analysis/FileClassifier.java",
+          "241",
+          "言語・役割・自動生成かどうか・層を判定する。"
+         ],
+         [
+          "core/analysis/JavaCodeMasker.java",
+          "219",
+          "Java のコメントと文字列の中身を空白に置き換える。"
+         ],
+         [
+          "core/analysis/JavaFeatureDetector.java",
+          "372",
+          "マスク後の本文と構造から、使っている Java の書き方・文脈キーワード・演算子を見つける。"
+         ],
+         [
+          "core/analysis/JavaParser.java",
+          "726",
+          "Java のソースから構造（package・import・型・メンバー）を取り出す軽量パーサー。"
+         ],
+         [
+          "core/analysis/PomParser.java",
+          "272",
+          "pom.xml を読む（JDK 標準の DOM のみ使用）。"
+         ],
+         [
+          "core/analysis/ProjectAnalyzer.java",
+          "290",
+          "読み込んだファイル一式を解析して AnalysisResult にまとめる入口。"
+         ],
+         [
+          "core/analysis/SourceScanner.java",
+          "218",
+          "フォルダーをたどってソースを読み込む。"
+         ],
+         [
+          "core/analysis/SqlScriptParser.java",
+          "170",
+          ".sql（SQL Server の T-SQL）から、作るデータベース・テーブル・列・主キー・参照先を取り出す。"
+         ],
+         [
+          "core/data/AppConfig.java",
+          "74",
+          "接続先などの設定。"
+         ],
+         [
+          "core/data/ConnectionStrings.java",
+          "152",
+          "接続文字列の組み替え。"
+         ],
+         [
+          "core/data/Database.java",
+          "288",
+          "JDBC の薄いラッパー。"
+         ],
+         [
+          "core/data/SqlScriptRunner.java",
+          "74",
+          "db/*.sql を GO で区切って順に流す（sqlcmd を使わずにデータベースを作るため。"
+         ],
+         [
+          "core/definitions/DefinitionCatalog.java",
+          "252",
+          "⑦ で取り込んだ公式の定義を、手順書を作るときに引きやすい形にまとめたもの。"
+         ],
+         [
+          "core/definitions/DefinitionDownloader.java",
+          "38",
+          "公式の文書を取ってくる道具。"
+         ],
+         [
+          "core/definitions/Html.java",
+          "48",
+          "HTML を文字列として扱う小さな道具（タグの除去・実体参照の復元）。"
+         ],
+         [
+          "core/definitions/JavaSpecParser.java",
+          "158",
+          "Oracle が公開している Java SE の仕様書（docs.oracle.com/javase/specs/）を読む。"
+         ],
+         [
+          "core/definitions/JavadocIndexParser.java",
+          "93",
+          "Java SE の API 文書（Javadoc）の索引を読む。"
+         ],
+         [
+          "core/definitions/MavenMetadataParser.java",
+          "126",
+          "Maven Central の maven-metadata.xml（repo.maven.apache.org/maven2/{group}/{artifact}/maven-metadata.xml）を読む。"
+         ],
+         [
+          "core/definitions/OpenJdkParser.java",
+          "131",
+          "OpenJDK のプロジェクトページを読む。"
+         ],
+         [
+          "core/export/ExportFormat.java",
+          "52",
+          "書き出しの形式と、ファイルへの保存（BOM 付き UTF-8。"
+         ],
+         [
+          "core/export/HtmlExporter.java",
+          "218",
+          "手順書を 1 枚の HTML に書き出す。"
+         ],
+         [
+          "core/export/MarkdownExporter.java",
+          "99",
+          "手順書を Markdown に書き出す。"
+         ],
+         [
+          "core/export/TextExporter.java",
+          "64",
+          "手順書を装飾なしのテキストに書き出す。"
+         ],
+         [
+          "core/generation/CodeExplainer.java",
+          "697",
+          "1 ファイル分の日本語の解説を組み立てる。"
+         ],
+         [
+          "core/generation/GenerationContext.java",
+          "75",
+          "手順書を作る間に何度も引く情報をまとめたもの（ファイル・依存の索引、公式の定義、指定）。"
+         ],
+         [
+          "core/generation/ItemTemplateResolver.java",
+          "54",
+          "「このファイルは VS Code でどうやって作るか」を、ファイル名 → 役割 → 拡張子 の順に m_item_template から引く。"
+         ],
+         [
+          "core/generation/TutorialBuilder.java",
+          "1129",
+          "解析結果から手順書を組み立てる。"
+         ],
+         [
+          "core/generation/VsCodeGuide.java",
+          "60",
+          "VS Code（Extension Pack for Java）と Maven の操作文。"
+         ],
+         [
+          "core/models/AnalysisResult.java",
+          "80",
+          "ソースツリー全体を解析した結果。"
+         ],
+         [
+          "core/models/BuildScriptInfo.java",
+          "35",
+          "ビルドスクリプト（build.ps1 など）から読み取った、配布のしかた。"
+         ],
+         [
+          "core/models/BulkModels.java",
+          "51",
+          "一括登録の型をまとめた入れ物。"
+         ],
+         [
+          "core/models/CodeElement.java",
+          "57",
+          "ソースから取り出した構造 1 件（クラス・メソッド・フィールドなど）。"
+         ],
+         [
+          "core/models/CodeLayer.java",
+          "72",
+          "教える順番を決めるための層。"
+         ],
+         [
+          "core/models/DefinitionSource.java",
+          "33",
+          "定義の取得元 1 件（m_definition_source 1 行）。"
+         ],
+         [
+          "core/models/DefinitionSourceKind.java",
+          "35",
+          "取得元の種別。"
+         ],
+         [
+          "core/models/DefinitionTech.java",
+          "37",
+          "どの技術の定義か。"
+         ],
+         [
+          "core/models/DefinitionUpdatePlan.java",
+          "86",
+          "⑦ の STEP 1（取得して差分を見る）の結果。"
+         ],
+         [
+          "core/models/DependencyKind.java",
+          "29",
+          "ファイル間の依存の種類。"
+         ],
+         [
+          "core/models/ElementKind.java",
+          "41",
+          "ソースから取り出した構造の種類。"
+         ],
+         [
+          "core/models/FileDependency.java",
+          "12",
+          "ファイル間の依存 1 件。"
+         ],
+         [
+          "core/models/FileRole.java",
+          "76",
+          "ファイルが担う役割。"
+         ],
+         [
+          "core/models/GlossaryEntry.java",
+          "16",
+          "用語 1 件。"
+         ],
+         [
+          "core/models/ImportDecl.java",
+          "32",
+          "import 宣言 1 件。"
+         ],
+         [
+          "core/models/ItemTemplate.java",
+          "22",
+          "「このファイルは VS Code でどう作るか」1 件（m_item_template 1 行）。"
+         ],
+         [
+          "core/models/JavaFeature.java",
+          "158",
+          "ソースの中で見つける Java の書き方。"
+         ],
+         [
+          "core/models/JavaSyntax.java",
+          "59",
+          "Java のソース 1 ファイルを解析した結果。"
+         ],
+         [
+          "core/models/KeywordCategory.java",
+          "29",
+          "キーワード・API の分類。"
+         ],
+         [
+          "core/models/LanguageFeature.java",
+          "44",
+          "版ごとの機能 1 件（m_language_feature 1 行）。"
+         ],
+         [
+          "core/models/LanguageKeyword.java",
+          "34",
+          "キーワード・演算子・API（パッケージ・型）1 件（m_language_keyword 1 行）。"
+         ],
+         [
+          "core/models/LanguageKind.java",
+          "77",
+          "ファイルの記述言語。"
+         ],
+         [
+          "core/models/LogEntry.java",
+          "31",
+          "ログ 1 件。"
+         ],
+         [
+          "core/models/MavenDependency.java",
+          "30",
+          "pom.xml の dependency 1 件。"
+         ],
+         [
+          "core/models/MavenPlugin.java",
+          "28",
+          "pom.xml の plugin 1 件。"
+         ],
+         [
+          "core/models/PomInfo.java",
+          "63",
+          "pom.xml 1 つを読んだ結果。"
+         ],
+         [
+          "core/models/ProjectSummary.java",
+          "23",
+          "登録済みのプロジェクト 1 件（t_project 1 行）。"
+         ],
+         [
+          "core/models/ScanModels.java",
+          "91",
+          "読み込み（走査）に関する型をまとめた入れ物。"
+         ],
+         [
+          "core/models/SourceFileRecord.java",
+          "70",
+          "登録したファイル 1 件（DB の t_source_file 1 行）と、その解析結果。"
+         ],
+         [
+          "core/models/SqlScriptInfo.java",
+          "41",
+          ".sql 1 本を読んだ結果。"
+         ],
+         [
+          "core/models/StepKind.java",
+          "37",
+          "手順 1 件の種類。"
+         ],
+         [
+          "core/models/TeachingDepth.java",
+          "19",
+          "解説の細かさ。"
+         ],
+         [
+          "core/models/TutorialDocument.java",
+          "60",
+          "手順書 1 冊。"
+         ],
+         [
+          "core/models/TutorialOptions.java",
+          "67",
+          "手順書を作るときの指定。"
+         ],
+         [
+          "core/models/TutorialStep.java",
+          "56",
+          "手順 1 件。"
+         ],
+         [
+          "core/models/TutorialSummary.java",
+          "22",
+          "手順書の一覧 1 行（本文は読まない）。"
+         ],
+         [
+          "core/repositories/DefinitionRepository.java",
+          "159",
+          "公式から取り込んだ定義（取得元・キーワード・機能・更新履歴）の読み書き。"
+         ],
+         [
+          "core/repositories/MasterRepository.java",
+          "60",
+          "マスタ（設定・作り方のテンプレート・用語集）の読み書き。"
+         ],
+         [
+          "core/repositories/ProjectRepository.java",
+          "313",
+          "登録したソース（プロジェクト・ファイル・構造・依存・Maven の依存・ログ）の読み書き。"
+         ],
+         [
+          "core/repositories/TutorialRepository.java",
+          "128",
+          "生成した手順書の読み書き。"
+         ],
+         [
+          "core/services/AppServices.java",
+          "46",
+          "画面から使う部品を 1 か所で組み立てる（画面は SQL を書かず、ここのサービスだけを呼ぶ）。"
+         ],
+         [
+          "core/services/BulkRegistrationService.java",
+          "166",
+          "親フォルダーの下にあるプロジェクトをまとめて登録する。"
+         ],
+         [
+          "core/services/LanguageDefinitionService.java",
+          "414",
+          "⑦ 定義の更新: Java の言語仕様・JEP・標準 API・Maven の最新版を公式から取り込む。"
+         ],
+         [
+          "core/services/MaintenanceService.java",
+          "82",
+          "登録データをすべて消して、初期状態（setup-database.ps1 の直後）に戻す。"
+         ],
+         [
+          "core/services/RegistrationService.java",
+          "63",
+          "① ソース登録の入口: フォルダーを読み込んで解析し、DB に登録する。"
+         ],
+         [
+          "core/services/TutorialService.java",
+          "55",
+          "④ 手順書を作るの入口: 保存した本文から解析し直し、公式の定義を添えて手順書を組み立て、保存する。"
+         ]
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "title": "その他のファイル",
+     "blocks": [
+      {
+       "table": {
+        "head": [
+         "ファイル",
+         "役割"
+        ],
+        "widths": [
+         "60mm",
+         ""
+        ],
+        "rows": [
+         [
+          "pom.xml",
+          "依存 (mssql-jdbc・mssql-jdbc_auth・JUnit) とプラグイン"
+         ],
+         [
+          "build.ps1",
+          "JAR → jpackage → 配置 → ショートカット"
+         ],
+         [
+          "build/setup-database.ps1",
+          "DB 作成"
+         ],
+         [
+          "build/run-app.ps1",
+          "ビルドして起動"
+         ],
+         [
+          "build/make-samples.ps1",
+          "samples の作り直し"
+         ],
+         [
+          "db/01_schema.sql / 02_seed_master.sql",
+          "スキーマ (16 表) / マスタ (設定 12・テンプレート 21・用語 51・取得元 7)"
+         ],
+         [
+          "src/main/resources/app.ico",
+          "アイコン"
+         ],
+         [
+          "src/test/java/**",
+          "JUnit 5 (22 テストクラス + TestDb・TestSupport・FakeDownloader)"
+         ],
+         [
+          "src/test/resources/official/*",
+          "公式のページの控え 28 枚"
+         ]
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
